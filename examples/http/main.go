@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/blang/mpv"
+	"github.com/mstcl/mpv"
 )
 
 func main() {
 	mpvll := mpv.NewIPCClient("/tmp/mpvsocket")
-	mpvc := mpv.Client{mpvll}
+	mpvc := mpv.Client{LLClient: mpvll}
 
 	// Build in low level json api
 	http.Handle("/lowlevel", mpv.HTTPServerHandler(mpvll))
