@@ -10,7 +10,10 @@ import (
 )
 
 func main() {
-	mpvll := mpv.NewIPCClient("/tmp/mpvsocket")
+	mpvll, err := mpv.NewIPCClient("/tmp/mpvsocket")
+	if err != nil {
+		panic(err)
+	}
 	mpvc := mpv.Client{LLClient: mpvll}
 
 	// Build in low level json api

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand"
 	"net"
@@ -59,8 +60,18 @@ type IPCClient struct {
 	closeOnce sync.Once
 }
 
-// NewIPCClient creates a new IPCClient connected to the given socket.
-func NewIPCClient(socket string) *IPCClient {
+// ErrConnectionLost is returned by Exec when the connection to mpv went
+// away before a reply was received.
+var ErrConnectionLost = errors.New("connection to mpv lost")
+
+// NewIPCClient creates a new IPCClient connected to the given socket. It
+// returns an error if the connection cannot be established.
+func NewIPCClient(socket string) (*IPCClient, error) {
+	conn, err := net.Dial("unix", socket)
+	if err != nil {
+		return nil, fmt.Errorf("dialing mpv socket: %w", err)
+	}
+
 	c := &IPCClient{
 		socket:  socket,
 		timeout: 2 * time.Second,
@@ -69,8 +80,10 @@ func NewIPCClient(socket string) *IPCClient {
 		events:  make(chan *Response, eventChanSize),
 		done:    make(chan struct{}),
 	}
-	c.run()
-	return c
+	go c.readloop(conn)
+	go c.writeloop(conn)
+
+	return c, nil
 }
 
 // Events returns a channel receiving events from mpv, such as
@@ -112,22 +125,8 @@ func (c *IPCClient) shutdown() {
 	})
 }
 
-func (c *IPCClient) run() {
-	conn, err := net.Dial("unix", c.socket)
-	if err != nil {
-		panic(err)
-	}
-	go c.readloop(conn)
-	go c.writeloop(conn)
-	// TODO: Close connection
-}
-
 func (c *IPCClient) writeloop(conn io.Writer) {
-	for {
-		req, ok := <-c.comm
-		if !ok {
-			return
-		}
+	for req := range c.comm {
 		b, err := json.Marshal(req)
 		if err != nil {
 			// TODO: Discard request, maybe send error downstream
@@ -187,9 +186,11 @@ func (c *IPCClient) Exec(command ...interface{}) (*Response, error) {
 	select {
 	case res, ok := <-req.Response:
 		if !ok {
-			panic("Response channel closed")
+			return nil, ErrConnectionLost
 		}
 		return res, nil
+	case <-c.done:
+		return nil, ErrConnectionLost
 	case <-time.After(c.timeout):
 		return nil, ErrTimeoutRecv
 	}
