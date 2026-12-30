@@ -10,7 +10,10 @@ import (
 )
 
 func main() {
-	ll := mpv.NewIPCClient("/tmp/mpvsocket")
+	ll, err := mpv.NewIPCClient("/tmp/mpvsocket")
+	if err != nil {
+		panic(err)
+	}
 	s := mpv.NewRPCServer(ll)
 	rpc.Register(s)
 	rpc.HandleHTTP()
