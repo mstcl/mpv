@@ -184,3 +184,11 @@ func (c *Client) Position() (float64, error) {
 func (c *Client) PercentPosition() (float64, error) {
 	return c.GetFloatProperty("percent-pos")
 }
+
+// ObserveProperty subscribes to change events of a property. Changes are
+// delivered as property-change events with the given id via Events on the
+// underlying IPC client.
+func (c *Client) ObserveProperty(id int, name string) error {
+	_, err := c.Exec("observe_property", id, name)
+	return err
+}

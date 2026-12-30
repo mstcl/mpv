@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/rpc"
 
-	"github.com/blang/mpv"
+	"github.com/mstcl/mpv"
 )
 
 func main() {
